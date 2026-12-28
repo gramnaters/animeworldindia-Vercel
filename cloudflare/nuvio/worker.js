@@ -22,8 +22,10 @@ const SECTIONS = {
   newest_drops: 'Newest Drops',
   most_watched_shows: 'Most-Watched Shows',
   new_arrivals: 'New Anime Arrivals',
+  cartoon_series: 'Just In: Cartoon Series',
   most_watched_films: 'Most-Watched Films',
   latest_movies: 'Latest Anime Movies',
+  cartoon_films: 'Fresh Cartoon Films',
 };
 
 async function fetchHtml(url) {
@@ -491,8 +493,19 @@ const MANIFEST = {
     { type: 'anime', id: 'newest_drops', name: 'Newest Drops' },
     { type: 'anime', id: 'most_watched_shows', name: 'Most-Watched Shows' },
     { type: 'anime', id: 'new_arrivals', name: 'New Anime Arrivals' },
+    { type: 'anime', id: 'cartoon_series', name: 'Just In: Cartoon Series' },
     { type: 'anime', id: 'most_watched_films', name: 'Most-Watched Films' },
     { type: 'anime', id: 'latest_movies', name: 'Latest Anime Movies' },
+    { type: 'anime', id: 'cartoon_films', name: 'Fresh Cartoon Films' },
+    {
+      type: 'anime',
+      id: 'hindi',
+      name: 'Hindi',
+      extra: [
+        { name: 'genre', options: ['All', 'Shows', 'Movies'], isRequired: false },
+        { name: 'skip' },
+      ],
+    },
     { type: 'anime', id: 'search', name: 'Search', extra: [{ name: 'search', isRequired: true }] },
   ],
   behaviorHints: { configurable: true, configurationRequired: false },
@@ -512,6 +525,35 @@ function json(data, status = 200, maxAge = 300, swr = 0) {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': cc, 'Access-Control-Allow-Origin': '*' },
   });
+}
+
+async function getCategoryPage(categoryPath, genre, page = 1) {
+  let url = BASE + categoryPath;
+  if (page > 1) url += 'page/' + page + '/';
+  const g = (genre || '').toLowerCase();
+  if (g === 'movies') url += '?type=movies';
+  else if (g === 'shows' || g === 'series') url += '?type=series';
+
+  const html = await fetchHtml(url);
+  const { document } = parseHTML(html);
+  const results = [];
+  const seen = new Set();
+  for (const article of document.querySelectorAll('article.post')) {
+    const link = article.querySelector('a.lnk-blk');
+    const title = article.querySelector('h2.entry-title');
+    if (!link || !title) continue;
+    const href = link.getAttribute('href') || '';
+    const slug = slugFromHref(href);
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+    results.push({
+      title: title.textContent.trim(),
+      slug,
+      poster: absSrc(article.querySelector('img')),
+      type: href.includes('/movies/') ? 'movie' : 'series',
+    });
+  }
+  return results;
 }
 
 async function warmCatalogs(env) {
@@ -576,10 +618,14 @@ export default {
       }
 
       // ---------- Stremio: catalog ----------
-      let m = p.match(/^\/catalog\/([^/]+)\/([^/]+?)(?:\/search=(.+?))?\.json$/);
+      let m = p.match(/^\/catalog\/([^/]+)\/([^/]+?)(?:\/(.+?))?\.json$/);
       if (m) {
         const catalogId = decodeURIComponent(m[2]);
-        const searchTerm = m[3] ? decodeURIComponent(m[3]) : '';
+        const extraStr = m[3] ? decodeURIComponent(m[3]) : '';
+        const extra = new URLSearchParams(extraStr);
+        const searchTerm = extra.get('search') || '';
+        const genre = extra.get('genre') || '';
+        const skip = parseInt(extra.get('skip') || '0', 10) || 0;
         const key = new Request(url.toString() + '?cv=4');
         const hit = await cache.match(key);
         if (hit) return hit;
@@ -587,6 +633,9 @@ export default {
         try {
           if (catalogId === 'search') {
             items = await searchAnimeHtml(searchTerm);
+          } else if (catalogId === 'hindi') {
+            const page = Math.floor(skip / 10) + 1;
+            items = await getCategoryPage('/category/language/hindi/', genre, page);
           } else {
             const sections = await getHomeSections();
             items = sections[catalogId] || [];
