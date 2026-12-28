@@ -436,15 +436,19 @@ async function getOrCreateImdbMapping(slug, title, contentType, posterUrl, env) 
 
 async function mapCatalog(items, env) {
   const mapped = await Promise.all(items.map(async (item) => {
-    const imdb = await getOrCreateImdbMapping(item.slug, item.title, item.type || 'series', item.poster, env);
-    return imdb ? { id: imdb, name: item.title, type: item.type || 'series', poster: item.poster } : null;
+    try {
+      const imdb = await getOrCreateImdbMapping(item.slug, item.title, item.type || 'series', item.poster, env);
+      return imdb ? { id: imdb, name: item.title, type: item.type || 'series', poster: item.poster } : null;
+    } catch (e) {
+      return null;
+    }
   }));
   return mapped.filter(Boolean);
 }
 
 async function getHomeSections() {
   const cache = caches.default;
-  const key = new Request('https://nuvio.gramnaters.workers.dev/__sections?cv=5');
+  const key = new Request('https://nuvio.gramnaters.workers.dev/__sections?cv=6');
   const hit = await cache.match(key);
   if (hit) return hit.json();
   const html = await fetchHtml(BASE + '/');
@@ -561,7 +565,7 @@ async function warmCatalogs(env) {
   for (const id of Object.keys(SECTIONS)) {
     const items = sections[id] || [];
     const metas = await mapCatalog(items, env);
-    const key = new Request('https://nuvio.gramnaters.workers.dev/catalog/anime/' + id + '.json?cv=5');
+    const key = new Request('https://nuvio.gramnaters.workers.dev/catalog/anime/' + id + '.json?cv=6');
     await caches.default.put(key, json({ metas }, 200, 3600));
   }
 }
@@ -626,7 +630,7 @@ export default {
         const searchTerm = extra.get('search') || '';
         const genre = extra.get('genre') || '';
         const skip = parseInt(extra.get('skip') || '0', 10) || 0;
-        const key = new Request(url.toString() + '?cv=5');
+        const key = new Request(url.toString() + '?cv=6');
         const hit = await cache.match(key);
         if (hit) return hit;
         let items;
@@ -660,7 +664,7 @@ export default {
         const metaType = m[1];
         const imdb = decodeURIComponent(m[2]);
         if (!imdb.startsWith('tt')) return json({ meta: {} });
-        const key = new Request(url.toString() + '?cv=5');
+        const key = new Request(url.toString() + '?cv=6');
         const hit = await cache.match(key);
         if (hit) return hit;
         const mapping = await getOrCreateSlugMapping(imdb, env);
