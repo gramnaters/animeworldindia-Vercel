@@ -503,12 +503,15 @@ const MANIFEST = {
     { type: 'anime', id: 'cartoon_films', name: 'Fresh Cartoon Films' },
     {
       type: 'anime',
-      id: 'hindi',
-      name: 'Hindi',
-      extra: [
-        { name: 'genre', options: ['All', 'Shows', 'Movies'], isRequired: false },
-        { name: 'skip' },
-      ],
+      id: 'hindi_shows',
+      name: 'Hindi Shows',
+      extra: [{ name: 'skip' }],
+    },
+    {
+      type: 'anime',
+      id: 'hindi_movies',
+      name: 'Hindi Movies',
+      extra: [{ name: 'skip' }],
     },
     { type: 'anime', id: 'search', name: 'Search', extra: [{ name: 'search', isRequired: true }] },
   ],
@@ -637,9 +640,12 @@ export default {
         try {
           if (catalogId === 'search') {
             items = await searchAnimeHtml(searchTerm);
-          } else if (catalogId === 'hindi') {
+          } else if (catalogId === 'hindi_shows') {
             const page = Math.floor(skip / 10) + 1;
-            items = await getCategoryPage('/category/language/hindi/', genre, page);
+            items = await getCategoryPage('/category/language/hindi/', 'shows', page);
+          } else if (catalogId === 'hindi_movies') {
+            const page = Math.floor(skip / 10) + 1;
+            items = await getCategoryPage('/category/language/hindi/', 'movies', page);
           } else {
             const sections = await getHomeSections();
             items = sections[catalogId] || [];
