@@ -582,6 +582,16 @@ async function getToonixCatalog(path, skip = 0, type = 'series') {
     if (poster && poster.startsWith('/')) poster = TOONIX_BASE + poster;
     results.push({ title, slug, poster, type });
   }
+  if (results.length === 0) {
+    for (const img of document.querySelectorAll('img[alt][src*="tmdb.org"]')) {
+      const title = (img.getAttribute('alt') || '').trim();
+      if (!title) continue;
+      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      results.push({ title, slug, poster: img.getAttribute('src') || null, type });
+    }
+  }
   return results.slice(skip, skip + 20);
 }
 
