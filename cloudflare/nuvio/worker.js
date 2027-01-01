@@ -514,6 +514,8 @@ const MANIFEST = {
       name: 'Hindi Movies',
       extra: [{ name: 'skip' }],
     },
+    { type: 'series', id: 'toonix_shows', name: 'Popular Shows', extra: [{ name: 'skip' }] },
+    { type: 'movie', id: 'toonix_movies', name: 'Popular Movies', extra: [{ name: 'skip' }] },
     { type: 'anime', id: 'search', name: 'Search', extra: [{ name: 'search', isRequired: true }] },
   ],
   behaviorHints: { configurable: true, configurationRequired: false },
