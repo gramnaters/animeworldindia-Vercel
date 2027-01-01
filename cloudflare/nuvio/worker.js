@@ -571,9 +571,9 @@ async function getToonixCatalog(path, skip = 0, type = 'series') {
   const { document } = parseHTML(html);
   const results = [];
   const seen = new Set();
-  for (const a of document.querySelectorAll('a[href^="/title/"]')) {
+  for (const a of document.querySelectorAll('a[href^="/title/"], a[href^="/watch/"]')) {
     const href = a.getAttribute('href') || '';
-    const slug = href.replace(/^\/title\//, '').split('/')[0];
+    const slug = href.replace(/^\/(?:title|watch)\//, '').split(/[/?]/)[0];
     if (!slug || seen.has(slug)) continue;
     seen.add(slug);
     const img = a.querySelector('img');
