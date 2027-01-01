@@ -8,6 +8,7 @@ import { LOGO_B64 } from './logo.js';
 import { PAGE_HTML, PAGE_CSS, PAGE_JS } from './page.js';
 
 const BASE = 'https://watchanimeworld.me';
+const TOONIX_BASE = 'https://toonix.bond';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const HEADERS = {
   'User-Agent': UA,
@@ -563,6 +564,41 @@ async function getCategoryPage(categoryPath, genre, page = 1) {
   return results;
 }
 
+async function getToonixCatalog(path, skip = 0, type = 'series') {
+  const html = await fetchHtml(TOONIX_BASE + path);
+  const { document } = parseHTML(html);
+  const results = [];
+  const seen = new Set();
+  for (const a of document.querySelectorAll('a[href^="/title/"]')) {
+    const href = a.getAttribute('href') || '';
+    const slug = href.replace(/^\/title\//, '').split('/')[0];
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+    const img = a.querySelector('img');
+    const title = (a.querySelector('h2, h3, h4')?.textContent || img?.getAttribute('alt') || slug).trim();
+    let poster = img?.getAttribute('src') || null;
+    if (poster && poster.startsWith('/')) poster = TOONIX_BASE + poster;
+    results.push({ title, slug, poster, type });
+  }
+  return results.slice(skip, skip + 20);
+}
+
+async function getToonixStream(slug) {
+  try {
+    const html = await fetchHtml(TOONIX_BASE + '/watch/' + slug);
+    const m = html.match(/\/api\/stream\/s\/[A-Za-z0-9_-]+\?t=[^"'\\\s<]+/);
+    if (!m) return null;
+    return {
+      name: 'TOONIX',
+      title: 'Toonix HLS',
+      url: TOONIX_BASE + m[0],
+      behaviorHints: { notWebReady: false },
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
 async function warmCatalogs(env) {
   const sections = await getHomeSections();
   for (const id of Object.keys(SECTIONS)) {
@@ -646,6 +682,10 @@ export default {
           } else if (catalogId === 'hindi_movies') {
             const page = Math.floor(skip / 10) + 1;
             items = await getCategoryPage('/category/language/hindi/', 'movies', page);
+          } else if (catalogId === 'toonix_trending') {
+            items = await getToonixCatalog('/', skip, 'series');
+          } else if (catalogId === 'toonix_movies') {
+            items = await getToonixCatalog('/movies', skip, 'movie');
           } else {
             const sections = await getHomeSections();
             items = sections[catalogId] || [];
@@ -722,15 +762,12 @@ export default {
         const mapping = await getOrCreateSlugMapping(imdb, env);
         if (!mapping || !mapping.slug) return json({ streams: [] }, 200, 60);
 
-        let data;
-        try {
-          data = await getStreams(mapping.slug, season, episode);
-        } catch (e) {
-          // Episode page 404 (e.g. the site numbers seasons oddly) or a scrape
-          // failure: return an empty list, never a 5xx, so the client is happy.
-          return json({ streams: [] }, 200, 60);
-        }
+        const [data, toonixStream] = await Promise.all([
+          getStreams(mapping.slug, season, episode).catch(() => ({ streams: [] })),
+          season == null ? getToonixStream(mapping.slug) : Promise.resolve(null),
+        ]);
         const streams = [];
+        if (toonixStream) streams.push(toonixStream);
         for (const s of data.streams || []) {
           if (s.player !== 'zephyrflick') continue;
           const videoSource = await getVideoSource(s.url);
