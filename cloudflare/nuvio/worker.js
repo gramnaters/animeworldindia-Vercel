@@ -682,8 +682,8 @@ export default {
           } else if (catalogId === 'hindi_movies') {
             const page = Math.floor(skip / 10) + 1;
             items = await getCategoryPage('/category/language/hindi/', 'movies', page);
-          } else if (catalogId === 'toonix_trending') {
-            items = await getToonixCatalog('/', skip, 'series');
+          } else if (catalogId === 'toonix_shows') {
+            items = await getToonixCatalog('/tv-shows', skip, 'series');
           } else if (catalogId === 'toonix_movies') {
             items = await getToonixCatalog('/movies', skip, 'movie');
           } else {
