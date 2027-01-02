@@ -595,17 +595,53 @@ async function getToonixCatalog(path, skip = 0, type = 'series') {
   return results.slice(skip, skip + 20);
 }
 
-async function getToonixStream(slug) {
+async function getToonixStream(slug, season = null, episode = null) {
+  let watchPath = `/watch/${slug}`;
   try {
-    const html = await fetchHtml(TOONIX_BASE + '/watch/' + slug);
+    if (season != null && episode != null) {
+      const showHtml = await fetchHtml(`${TOONIX_BASE}/show/${slug}`).catch(() => '');
+      if (showHtml) {
+        const { document } = parseHTML(showHtml);
+        const sPad = String(season).padStart(2, '0');
+        const ePad = String(episode).padStart(2, '0');
+        const epRe = new RegExp(`(s0?${season}e0?${episode}|${season}x0?${episode}|ep[-/_.]?0?${episode}\\b|episode[-/_.]?0?${episode}\\b|s${sPad}e${ePad})`, 'i');
+        for (const a of document.querySelectorAll('a.group.block[href], a[href*="/watch/"]')) {
+          const href = a.getAttribute('href') || '';
+          const txt = a.textContent || '';
+          if (epRe.test(href) || epRe.test(txt)) {
+            watchPath = href.startsWith('http') ? new URL(href).pathname + new URL(href).search : href;
+            break;
+          }
+        }
+      }
+    }
+    const html = await fetchHtml(TOONIX_BASE + watchPath);
     const m = html.match(/\/api\/stream\/s\/[A-Za-z0-9_-]+\?t=[^"'\\\s<]+/);
-    if (!m) return null;
-    return {
-      name: 'TOONIX',
-      title: 'Toonix HLS',
-      url: TOONIX_BASE + m[0],
-      behaviorHints: { notWebReady: false },
-    };
+    if (m) {
+      return {
+        name: 'TOONIX',
+        title: 'Toonix HLS',
+        url: TOONIX_BASE + m[0],
+        behaviorHints: { notWebReady: false },
+      };
+    }
+    const h = html.match(/\/api\/hydrax\/[^"'\\\s<]+/);
+    if (h) {
+      const res = await fetch(TOONIX_BASE + h[0], { headers: { ...HEADERS, Referer: TOONIX_BASE + '/' } });
+      if (res.ok) {
+        const data = await res.json();
+        const url = data?.url || data?.file || (Array.isArray(data?.sources) && data.sources[0]?.file) || (Array.isArray(data) && data[0]?.file);
+        if (url) {
+          return {
+            name: 'TOONIX',
+            title: 'Toonix MP4',
+            url,
+            behaviorHints: { notWebReady: false },
+          };
+        }
+      }
+    }
+    return null;
   } catch (e) {
     return null;
   }
