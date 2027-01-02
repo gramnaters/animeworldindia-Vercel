@@ -14,3 +14,6 @@ crons = ["0 * * * *"]
 
 [observability]
 enabled = false
+
+[browser]
+binding = "BROWSER"
