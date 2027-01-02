@@ -608,11 +608,11 @@ async function getToonixStream(slug, season = null, episode = null, env = null) 
         else req.continue();
       });
       await page.goto(`${TOONIX_BASE}/show/${slug}/${season}/${episode}`, {
-        waitUntil: 'domcontentloaded',
-        timeout: 15000,
+        waitUntil: 'networkidle2',
+        timeout: 20000,
       });
-      await page.waitForSelector('video[src^="http"]', { timeout: 8000 });
-      const videoUrl = await page.$eval('video[src^="http"]', (el) => el.getAttribute('src'));
+      await page.waitForSelector('video[src^="http"], video source[src^="http"]', { timeout: 10000 });
+      const videoUrl = await page.$eval('video[src^="http"], video source[src^="http"]', (el) => el.getAttribute('src'));
       if (videoUrl) {
         return {
           name: 'TOONIX',
