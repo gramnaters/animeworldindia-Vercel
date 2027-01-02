@@ -9,6 +9,7 @@ import { PAGE_HTML, PAGE_CSS, PAGE_JS } from './page.js';
 
 const BASE = 'https://watchanimeworld.me';
 const TOONIX_BASE = 'https://toonix.bond';
+const DRAGONTOONS_BASE = 'https://61996c631660-dragontoons.baby-beamup.club';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const HEADERS = {
   'User-Agent': UA,
@@ -595,9 +596,12 @@ async function getToonixCatalog(path, skip = 0, type = 'series') {
   return results.slice(skip, skip + 20);
 }
 
-async function getToonixStream(slug) {
+async function getToonixStream(slug, season = null, episode = null) {
+  const path = season != null && episode != null
+    ? `/watch/${slug}?season=${season}&ep=${episode}`
+    : `/watch/${slug}`;
   try {
-    const html = await fetchHtml(TOONIX_BASE + '/watch/' + slug);
+    const html = await fetchHtml(TOONIX_BASE + path);
     const m = html.match(/\/api\/stream\/s\/[A-Za-z0-9_-]+\?t=[^"'\\\s<]+/);
     if (!m) return null;
     return {
@@ -776,7 +780,7 @@ export default {
 
         const [data, toonixStream] = await Promise.all([
           getStreams(mapping.slug, season, episode).catch(() => ({ streams: [] })),
-          season == null ? getToonixStream(mapping.slug) : Promise.resolve(null),
+          getToonixStream(mapping.slug, season, episode),
         ]);
         const streams = [];
         if (toonixStream) streams.push(toonixStream);
@@ -829,6 +833,16 @@ export default {
       }
 
       return json({ error: 'not found' }, 404);
+    } catch (e) {
+      return json({ error: String(e) }, 502);
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(warmCatalogs(env));
+  },
+};
+d' }, 404);
     } catch (e) {
       return json({ error: String(e) }, 502);
     }
