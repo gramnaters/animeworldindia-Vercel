@@ -4,7 +4,6 @@
 // against the Python/Vercel scraper before any cut-over.
 
 import { parseHTML } from 'linkedom';
-import puppeteer from '@cloudflare/puppeteer';
 import { LOGO_B64 } from './logo.js';
 import { PAGE_HTML, PAGE_CSS, PAGE_JS } from './page.js';
 
@@ -596,37 +595,7 @@ async function getToonixCatalog(path, skip = 0, type = 'series') {
   return results.slice(skip, skip + 20);
 }
 
-async function getToonixStream(slug, season = null, episode = null, env = null) {
-  if (season != null && episode != null && env?.BROWSER) {
-    let browser;
-    try {
-      browser = await puppeteer.launch(env.BROWSER);
-      const page = await browser.newPage();
-      await page.setRequestInterception(true);
-      page.on('request', (req) => {
-        if (['image', 'stylesheet', 'font'].includes(req.resourceType())) req.abort();
-        else req.continue();
-      });
-      await page.goto(`${TOONIX_BASE}/show/${slug}/${season}/${episode}`, {
-        waitUntil: 'networkidle2',
-        timeout: 20000,
-      });
-      await page.waitForSelector('video[src^="http"], video source[src^="http"]', { timeout: 10000 });
-      const videoUrl = await page.$eval('video[src^="http"], video source[src^="http"]', (el) => el.getAttribute('src'));
-      if (videoUrl) {
-        return {
-          name: 'TOONIX',
-          title: 'Toonix Stream',
-          url: videoUrl,
-          behaviorHints: { notWebReady: false },
-        };
-      }
-    } catch (e) {
-      // fall through to static fetch fallback
-    } finally {
-      if (browser) await browser.close().catch(() => {});
-    }
-  }
+async function getToonixStream(slug, season = null, episode = null) {
   let watchPath = `/watch/${slug}`;
   try {
     if (season != null && episode != null) {
